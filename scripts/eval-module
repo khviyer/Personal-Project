@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""eval-module — NLP Baseline Evaluation CLI.
+
+Usage
+-----
+  eval-module run [--dataset PATH] [--out PATH] [--mock]
+
+Examples
+--------
+  # Mock mode (no external services required):
+  eval-module run --mock
+
+  # Real mode with a custom dataset:
+  eval-module run --dataset path/to/dataset.json --out results.jsonl
+
+  # Real mode driven by environment variables:
+  REGEX_SERVICE_URL=http://... NLP_SERVICE_URL=http://... OPENSEARCH_URL=http://... \\
+      eval-module run --dataset dataset.json
+"""
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+# Allow running without installation by adding src/ to the module search path
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(_REPO_ROOT / "src"))
+
+from evaluation.pipeline.runner import run_evaluation  # noqa: E402
+from services.mock_clients import (  # noqa: E402
+    MockNLPClient,
+    MockOpenSearchClient,
+    MockRegexClient,
+)
+from services.real_clients import (  # noqa: E402
+    RealNLPClient,
+    RealOpenSearchClient,
+    RealRegexClient,
+)
+
+_DEFAULT_DATASET = str(_REPO_ROOT / "configs" / "fixtures" / "sample_dataset.json")
+_DEFAULT_OUTPUT = "results.jsonl"
+
+
+def _use_mock(args) -> bool:
+    return args.mock or os.environ.get("USE_MOCK_SERVICES", "false").lower() == "true"
+
+
+def cmd_run(args) -> int:
+    use_mock = _use_mock(args)
+
+    if use_mock:
+        regex_client = MockRegexClient()
+        nlp_client = MockNLPClient()
+        os_client = MockOpenSearchClient()
+        print("[eval-module] Mode: MOCK (using fixture files)", file=sys.stderr)
+    else:
+        try:
+            regex_client = RealRegexClient()
+            nlp_client = RealNLPClient()
+            os_client = RealOpenSearchClient()
+        except KeyError as exc:
+            print(
+                f"[eval-module] ERROR: environment variable {exc} is not set.\n"
+                "  Set REGEX_SERVICE_URL, NLP_SERVICE_URL, OPENSEARCH_URL in .env,\n"
+                "  or run with --mock for local testing.",
+                file=sys.stderr,
+            )
+            return 1
+        print("[eval-module] Mode: REAL (using live services)", file=sys.stderr)
+
+    dataset_path = args.dataset or _DEFAULT_DATASET
+    output_path = args.out or _DEFAULT_OUTPUT
+
+    print(f"[eval-module] Dataset : {dataset_path}", file=sys.stderr)
+    print(f"[eval-module] Output  : {output_path}", file=sys.stderr)
+
+    try:
+        aggregate = run_evaluation(
+            dataset_path=dataset_path,
+            output_path=output_path,
+            regex_client=regex_client,
+            nlp_client=nlp_client,
+            opensearch_client=os_client,
+        )
+    except FileNotFoundError as exc:
+        print(f"[eval-module] ERROR: {exc}", file=sys.stderr)
+        return 1
+    except Exception as exc:  # noqa: BLE001
+        print(f"[eval-module] ERROR: {exc}", file=sys.stderr)
+        return 1
+
+    print("\n[eval-module] Aggregate metrics:", file=sys.stderr)
+    for k, v in sorted(aggregate.items()):
+        print(f"  {k:<20} {v:.4f}", file=sys.stderr)
+
+    # Write aggregate metrics to stdout as JSON
+    print(json.dumps(aggregate, indent=2))
+    print(f"\n[eval-module] Results written to: {output_path}", file=sys.stderr)
+    return 0
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        prog="eval-module",
+        description="NLP Baseline Evaluation Module CLI",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    run_p = sub.add_parser("run", help="Run the evaluation pipeline")
+    run_p.add_argument(
+        "--dataset",
+        metavar="PATH",
+        help=(
+            "Path to dataset file (JSON array or JSONL). "
+            f"Defaults to {_DEFAULT_DATASET}"
+        ),
+    )
+    run_p.add_argument(
+        "--out",
+        metavar="PATH",
+        default=_DEFAULT_OUTPUT,
+        help=f"Output JSONL file path (default: {_DEFAULT_OUTPUT})",
+    )
+    run_p.add_argument(
+        "--mock",
+        action="store_true",
+        help="Use mock service fixtures instead of live services",
+    )
+
+    args = parser.parse_args()
+    if args.command == "run":
+        sys.exit(cmd_run(args))
+
+
+if __name__ == "__main__":
+    main()

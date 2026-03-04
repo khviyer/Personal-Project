@@ -1,0 +1,17 @@
+[
+  {
+    "id": "q001",
+    "input_query": "find red shoes",
+    "expected_output": "product_red_shoes"
+  },
+  {
+    "id": "q002",
+    "input_query": "blue denim jacket",
+    "expected_output": "product_blue_denim_jacket"
+  },
+  {
+    "id": "q003",
+    "input_query": "wireless headphones",
+    "expected_output": "product_wireless_headphones"
+  }
+]

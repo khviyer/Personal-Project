@@ -1,0 +1,20 @@
+{
+  "responses": {
+    "find red shoes": {
+      "predicted_output": "product_red_shoes",
+      "latency_ms": 45.2
+    },
+    "blue denim jacket": {
+      "predicted_output": "product_blue_denim_jacket",
+      "latency_ms": 38.1
+    },
+    "wireless headphones": {
+      "predicted_output": "product_wireless_headphones",
+      "latency_ms": 52.4
+    }
+  },
+  "default": {
+    "predicted_output": "",
+    "latency_ms": 50.0
+  }
+}

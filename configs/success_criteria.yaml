@@ -1,0 +1,16 @@
+schema_version: 1
+
+# Minimum / maximum thresholds for a passing evaluation run.
+# Edit these values to match your deployment requirements.
+metrics:
+  # Minimum mean F1 score across all evaluated records
+  f1_min: 0.75
+
+  # Maximum 95th-percentile end-to-end pipeline latency (milliseconds)
+  latency_p95_ms_max: 500
+
+  # Minimum exact-match accuracy across all evaluated records
+  accuracy_min: 0.80
+
+  # Minimum fraction of queries that received a non-empty prediction
+  coverage_min: 0.85
