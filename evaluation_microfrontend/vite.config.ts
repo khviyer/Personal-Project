@@ -6,6 +6,7 @@ export default defineConfig({
   server: {
     port: 3000,
     host: "0.0.0.0",
+    allowedHosts: ["evaluation_microfrontend"],
     proxy: {
       "/api/eval": {
         target: "http://evaluation_infra:8001",
