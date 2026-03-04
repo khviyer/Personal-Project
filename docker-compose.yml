@@ -1,0 +1,108 @@
+services:
+  evaluation_infra:
+    build:
+      context: ./evaluation_infra
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:8001:8001"
+    volumes:
+      - ./evaluation_infra/app:/app/app
+    env_file:
+      - .env
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:8001/health').raise_for_status()"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - eval-network
+
+  dataset_manager:
+    build:
+      context: ./dataset_manager
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:8002:8002"
+    volumes:
+      - ./dataset_manager/app:/app/app
+    env_file:
+      - .env
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:8002/health').raise_for_status()"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - eval-network
+
+  evaluation_microfrontend:
+    build:
+      context: ./evaluation_microfrontend
+      dockerfile: Dockerfile
+      target: dev
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./evaluation_microfrontend/src:/app/src
+      - ./evaluation_microfrontend/index.html:/app/index.html
+    env_file:
+      - .env
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3000/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    depends_on:
+      evaluation_infra:
+        condition: service_healthy
+      dataset_manager:
+        condition: service_healthy
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - eval-network
+
+  integration_testing:
+    build:
+      context: ./integration_testing
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    healthcheck:
+      test: ["CMD", "python", "-c", "print('ok')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    depends_on:
+      evaluation_infra:
+        condition: service_healthy
+      dataset_manager:
+        condition: service_healthy
+      evaluation_microfrontend:
+        condition: service_healthy
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - eval-network
+    profiles:
+      - test
+
+networks:
+  eval-network:
+    driver: bridge
